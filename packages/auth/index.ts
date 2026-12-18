@@ -53,13 +53,15 @@ const result: NextAuthResult = NextAuth({
       }
       if (user && "organizationId" in user && user.organizationId != null) {
         token.orgId = user.organizationId as number;
-        if (account) {
-          log.info({ user }, "New user registered");
-        }
       } else if (account && user && !token.orgId) {
-        const defaultOrg = await db.query.organizationsTable.findFirst();
-        if (defaultOrg) {
-          token.orgId = defaultOrg.id;
+        try {
+          const defaultOrg = await db.query.organizationsTable.findFirst();
+          if (defaultOrg) {
+            token.orgId = defaultOrg.id;
+          }
+        } catch (error) {
+          console.error("Could not load the default organization during sign-in", error);
+          token.orgId = token.orgId ?? 1;
         }
       }
       return token;

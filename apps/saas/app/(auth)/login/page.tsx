@@ -14,23 +14,36 @@ export const metadata: Metadata = {
   description: "Login to your account",
 };
 
+function isNextRedirect(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "digest" in error &&
+    typeof error.digest === "string" &&
+    error.digest.startsWith("NEXT_REDIRECT")
+  );
+}
+
 async function loginWithCredentials(formData: FormData) {
   "use server";
 
   const username = String(formData.get("username") ?? "").trim();
   const password = String(formData.get("password") ?? "");
 
-  const result = await signIn("credentials", {
-    username,
-    password,
-    redirect: false,
-  });
-
-  if (result?.error) {
-    redirect("/login?error=CredentialsSignin");
+  try {
+    await signIn("credentials", {
+      username,
+      password,
+      redirectTo: "/",
+    });
+  } catch (error) {
+    if (isNextRedirect(error)) {
+      throw error;
+    }
+    console.error("Credential sign-in failed", error);
+    const failedCredentials = error instanceof Error && error.name === "CredentialsSignin";
+    redirect(failedCredentials ? "/login?error=CredentialsSignin" : "/login?error=Configuration");
   }
-
-  redirect("/");
 }
 
 async function loginWithGitHub() {
@@ -66,6 +79,9 @@ export default async function LoginPage({
         <CardContent className="space-y-6">
           {error === "CredentialsSignin" && (
             <p className="text-sm text-destructive">Invalid username or password.</p>
+          )}
+          {error === "Configuration" && (
+            <p className="text-sm text-destructive">Sign-in failed. Check the server logs and try again.</p>
           )}
 
           {hasCredentials && (
