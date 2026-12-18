@@ -21,12 +21,12 @@ export default async function IndexesPage() {
   const { data: initialIndexes } = await getAllIndexes({});
   return (
     <CRUDProvider initialData={initialIndexes}>
-      <div className="flex items-center justify-between space-y-2 mb-8">
+      <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h2 className="text-2xl font-bold tracking-tight">Indexed Content</h2>
           <p className="text-muted-foreground">Here&apos;s the list of the content that will be indexed</p>
         </div>
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
           <RefreshAllButton />
           <FrontendJobProcessor />
           <Separator orientation="vertical" className="h-8" />

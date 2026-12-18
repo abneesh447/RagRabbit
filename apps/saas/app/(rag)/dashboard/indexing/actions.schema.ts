@@ -48,10 +48,10 @@ export const addCrawlSchema = z.object({
   isSitemap: z.boolean(),
   scrapeOptions: z.object({
     allowSubdomains: z.boolean(),
-    maxDepth: z.coerce.number(),
-    stripQueries: z.string(),
-    allowLinksRegexp: z.string(),
-    excludeLinksRegexp: z.string(),
+    maxDepth: z.coerce.number().min(0).max(8),
+    stripQueries: z.string().max(200),
+    allowLinksRegexp: z.string().max(120),
+    excludeLinksRegexp: z.string().max(120),
     transformStrategy: z.enum(["llm", "markdown"]),
   }),
 });
@@ -62,10 +62,10 @@ export const updateCrawlSchema = z.object({
   isSitemap: z.boolean(),
   scrapeOptions: z.object({
     allowSubdomains: z.boolean(),
-    maxDepth: z.coerce.number(),
-    stripQueries: z.string(),
-    allowLinksRegexp: z.string(),
-    excludeLinksRegexp: z.string(),
+    maxDepth: z.coerce.number().min(0).max(8),
+    stripQueries: z.string().max(200),
+    allowLinksRegexp: z.string().max(120),
+    excludeLinksRegexp: z.string().max(120),
     transformStrategy: z.enum(["llm", "markdown"]),
   }),
 });

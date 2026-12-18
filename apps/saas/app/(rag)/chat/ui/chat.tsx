@@ -19,10 +19,12 @@ export default async function UiChat({ modalMode }: { modalMode?: boolean }) {
     };
   }
   return (
-    <ChatConfigProvider initialData={initialData}>
-      <UiChatRuntime>
-        <Chat />
-      </UiChatRuntime>
-    </ChatConfigProvider>
+    <div className={modalMode ? "h-dvh" : "h-[calc(100dvh-14rem)] min-h-[28rem]"}>
+      <ChatConfigProvider initialData={initialData}>
+        <UiChatRuntime>
+          <Chat />
+        </UiChatRuntime>
+      </ChatConfigProvider>
+    </div>
   );
 }

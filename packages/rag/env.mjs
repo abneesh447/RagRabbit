@@ -14,11 +14,8 @@ const optional = z
 // NB: we try to avoid this circular dependency:
 //import "@repo/db/env.mjs";
 
-const requireOpenAIAPIKey =
-  process.env.LLM_MODEL === "openai" ||
-  !process.env.LLM_MODEL ||
-  process.env.EMBEDDING_MODEL === "openai" ||
-  !process.env.EMBEDDING_MODEL;
+const embeddingDefault = process.env.OPENAI_API_KEY ? "openai" : "baai";
+const requireOpenAIAPIKey = process.env.LLM_MODEL === "openai" || process.env.EMBEDDING_MODEL === "openai";
 
 export const env = createEnv({
   server: {
@@ -28,7 +25,7 @@ export const env = createEnv({
     OPENAI_API_BASE_URL: optional,
     GROQ_API_KEY: process.env.LLM_MODEL === "groq" ? required : optional,
     ANTHROPIC_API_KEY: process.env.LLM_MODEL === "anthropic" ? required : optional,
-    EMBEDDING_MODEL: z.enum(["baai", "xenova", "openai"]).default(!!process.env.OPENAI_API_KEY ? "openai" : "baai"),
+    EMBEDDING_MODEL: z.enum(["baai", "xenova", "openai"]).default(embeddingDefault),
   },
   shared: {},
 });

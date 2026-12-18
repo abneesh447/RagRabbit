@@ -1,12 +1,13 @@
 "use server";
 
 import { authActionClient } from "@repo/actions";
-import { UnauthorizedError } from "@repo/core";
+import { UnauthorizedError, UserError } from "@repo/core";
 import db from "@repo/db";
 import { and, asc, desc, eq, inArray, sql } from "@repo/db/drizzle";
 import { Indexed, indexedTable, normalizeUrl } from "@repo/db/schema";
 import { generateEmbeddingsDb } from "@repo/rag/indexing/db";
 import { scrapeDbItem } from "@repo/rag/scraping/db";
+import { assertSafeScrapeUrl, UnsafeUrlError } from "@repo/rag/scraping/safe-url";
 import { revalidatePath } from "next/cache";
 import {
   addCrawlSchema,
@@ -18,6 +19,17 @@ import {
   updateCrawlSchema,
 } from "./actions.schema";
 import { jobs } from "./jobs";
+
+async function assertIndexableUrl(url: string) {
+  try {
+    await assertSafeScrapeUrl(url);
+  } catch (error) {
+    if (error instanceof UnsafeUrlError) {
+      throw new UserError(error.message);
+    }
+    throw new UserError("This URL cannot be indexed");
+  }
+}
 
 /** Authorization check */
 async function canRunIndexing(ids: number[], orgId: number) {
@@ -35,12 +47,12 @@ export const addIndexAction = authActionClient
   .schema(addIndexSchema)
   .metadata({ name: "addIndex" })
   .action(async ({ parsedInput: { urls }, ctx }) => {
+    const pages = (urls ?? []).filter((url) => url.value);
+    await Promise.all(pages.map((url) => assertIndexableUrl(url.value)));
     const index = await db
       .insert(indexedTable)
       .values(
-        urls
-          .filter((url) => url.value)
-          .map((url) => ({
+        pages.map((url) => ({
             url: url.value,
             normalizedUrl: normalizeUrl(url.value),
             organizationId: ctx.session.user.organizationId,
@@ -128,6 +140,7 @@ export const addCrawlAction = authActionClient
   .schema(addCrawlSchema)
   .metadata({ name: "addCrawl" })
   .action(async ({ parsedInput: { url, isSitemap, scrapeOptions }, ctx }) => {
+    await assertIndexableUrl(url);
     const index = await db
       .insert(indexedTable)
       .values({
@@ -161,6 +174,7 @@ export const updateIndexAction = authActionClient
   .schema(editSingleIndexSchema)
   .metadata({ name: "updateIndex" })
   .action(async ({ parsedInput: { id, url, clearFoundFrom, skip }, ctx }) => {
+    await assertIndexableUrl(url);
     const index = await db
       .update(indexedTable)
       .set({
@@ -189,6 +203,7 @@ export const updateCrawlAction = authActionClient
   .schema(updateCrawlSchema)
   .metadata({ name: "updateCrawl" })
   .action(async ({ parsedInput: { id, url, isSitemap, scrapeOptions }, ctx }) => {
+    await assertIndexableUrl(url);
     const index = await db
       .update(indexedTable)
       .set({

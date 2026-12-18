@@ -84,10 +84,7 @@ export default function AddIndexForm({
     if (result?.data?.success) {
       form.reset();
       setOpen(false);
-      if (!indexId) {
-        // TODO: a bug with a refresh on edit, disabled for now
-        await refreshIndexes();
-      }
+      await refreshIndexes();
     }
     return result;
   };

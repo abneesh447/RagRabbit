@@ -1,6 +1,7 @@
 import { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth, signIn } from "@repo/auth";
+import Image from "next/image";
 import { Button } from "@repo/design/shadcn/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@repo/design/shadcn/card";
 import { Input } from "@repo/design/shadcn/input";
@@ -52,11 +53,15 @@ export default async function LoginPage({
   const hasGitHub = Boolean(process.env.GITHUB_ID);
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
+    <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
       <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle>Sign in to RagRabbit</CardTitle>
-          <CardDescription>Use your admin credentials to access the dashboard and AI features.</CardDescription>
+        <CardHeader className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Image src="/logo.svg" alt="RagRabbit" width={32} height={32} />
+            <span className="text-lg font-semibold">RagRabbit</span>
+          </div>
+          <CardTitle>Sign in</CardTitle>
+          <CardDescription>Use your admin credentials to open the dashboard, indexer, and chat.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           {error === "CredentialsSignin" && (

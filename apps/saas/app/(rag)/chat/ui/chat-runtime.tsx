@@ -4,6 +4,7 @@ import { AssistantRuntimeProvider } from "@repo/design/components/chat/assistant
 import { useVercelUseChatRuntime } from "@repo/design/components/chat/assistant-ui/export/assistant-ui-react-sdk";
 import { ChatProvider } from "@repo/design/components/chat/chat-provider";
 import { createIdGenerator, generateId } from "ai";
+import { buildUserChatId } from "@/lib/chat-session";
 import { useChat } from "ai/react";
 import { useState } from "react";
 
@@ -24,7 +25,7 @@ export function UiChatRuntime({
     }
   }
   const [chatId, setChatId] = useState(() => generateId());
-  const userChatId = `${userKey}-${chatId}`;
+  const userChatId = buildUserChatId(userKey, chatId);
 
   const chat = useChat({
     api: "/chat/ui/api",

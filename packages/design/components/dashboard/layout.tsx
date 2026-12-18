@@ -16,16 +16,16 @@ export default function AdminPanelLayout({
   signOut: () => Promise<void>;
 }) {
   const sidebar = useStore(useSidebar, (x) => x);
-  if (!sidebar) return null;
-  const { getOpenState, settings } = sidebar;
+  const isExpanded = sidebar?.getOpenState() ?? true;
+  const isDisabled = sidebar?.settings.disabled ?? false;
   return (
     <>
       <Sidebar signOut={signOut} />
-      <div className={cn(!settings.disabled && (!getOpenState() ? "lg:ml-[90px]" : "lg:ml-72"))}>{children}</div>
+      <div className={cn(!isDisabled && (!isExpanded ? "lg:ml-[90px]" : "lg:ml-72"))}>{children}</div>
       <footer
         className={cn(
           "transition-[margin-left] ease-in-out duration-300",
-          !settings.disabled && (!getOpenState() ? "lg:ml-[90px]" : "lg:ml-72")
+          !isDisabled && (!isExpanded ? "lg:ml-[90px]" : "lg:ml-72")
         )}
       ></footer>
     </>

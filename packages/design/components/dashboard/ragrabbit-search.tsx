@@ -11,7 +11,7 @@ export function RagRabbitSearch() {
             padding: 6px 12px;
         }
       `}</style>
-      <div className="ml-auto min-w-[300px] flex-1 sm:flex-initial">
+      <div className="ml-auto min-w-0 w-full max-w-[9.5rem] flex-1 sm:max-w-xs">
         {/* @ts-ignore - Custom element will be mounted by external script */}
         <ragrabbit-search></ragrabbit-search>
       </div>

@@ -23,7 +23,6 @@ interface NodeWithScore {
     pageTitle?: string;
     pageDescription?: string;
     contentId: string;
-    organizationId: number;
   };
   content: string;
   score: number;

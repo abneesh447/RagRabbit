@@ -5,6 +5,8 @@ import { Indexed, indexedTable, IndexStatus, normalizeUrl } from "@repo/db/schem
 import { indexedContentTable } from "@repo/db/schema/rag";
 import { validateApiRequest } from "../../utils";
 import { UserError } from "@repo/core";
+import { toErrorResponse } from "@/lib/api-error";
+import { assertSafeScrapeUrl, UnsafeUrlError } from "@repo/rag/scraping/safe-url";
 
 export const addContentSchema = z.object({
   url: z.string().url(),
@@ -16,6 +18,14 @@ export type AddContentInput = z.infer<typeof addContentSchema>;
 
 async function addContent(parsedInput: AddContentInput, organizationId: number) {
   const { url, doCrawl, content } = parsedInput;
+  try {
+    await assertSafeScrapeUrl(url);
+  } catch (error) {
+    if (error instanceof UnsafeUrlError) {
+      throw new UserError(error.message);
+    }
+    throw new UserError("This URL cannot be indexed");
+  }
   const normalizedUrl = normalizeUrl(url);
 
   const values = {
@@ -73,6 +83,6 @@ export async function POST(req: NextRequest) {
     const result = await addContent(validated.data, validated.organizationId);
     return NextResponse.json(result, { status: 201 });
   } catch (error) {
-    return NextResponse.json({ ...error.payload, error: error.message }, { status: error.status || 500 });
+    return toErrorResponse(error);
   }
 }

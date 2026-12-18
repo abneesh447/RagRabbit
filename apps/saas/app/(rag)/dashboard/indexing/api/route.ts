@@ -18,7 +18,8 @@ export async function POST(req: Request, res: Response) {
     if (e instanceof RateLimitError) {
       return new Response("Rate limit reached", { status: 429 });
     }
-    return new Response(JSON.stringify({ error: e.message }), { status: 500 });
+    console.error(e);
+    return new Response(JSON.stringify({ error: "Internal server error" }), { status: 500 });
   }
 }
 

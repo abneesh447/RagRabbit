@@ -33,6 +33,20 @@ const nextConfig = {
     tsconfigPath: "./tsconfig.build.json",
     ignoreBuildErrors: true,
   },
+  async headers() {
+    const baseline = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+    ];
+    const frame = { key: "X-Frame-Options", value: "SAMEORIGIN" };
+    return [
+      { source: "/:path*", headers: baseline },
+      { source: "/dashboard/:path*", headers: [frame] },
+      { source: "/chat", headers: [frame] },
+      { source: "/chat/:path*", headers: [frame] },
+      { source: "/login", headers: [frame] },
+    ];
+  },
 
   // TODO: withLlamaIndex doesn't work, we get an error: Cannot find module 'replicate'
   webpack: function (webpackConfig, options) {

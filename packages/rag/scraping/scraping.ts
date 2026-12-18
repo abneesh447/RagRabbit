@@ -6,8 +6,10 @@ import * as contentTypeHelper from "content-type";
 import { NodeHtmlMarkdown } from "node-html-markdown";
 import { defaultATransformer } from "./node-markdown.override";
 import { extractMetadataLLM, reformatAndExtractMetaLLM } from "./scraping.llm";
+import { fetchPublicPage, readLimitedText, UnsafeUrlError } from "./safe-url";
 
 const MAX_SCRAPE_SIZE = process.env.MAX_SCRAPE_SIZE ? parseInt(process.env.MAX_SCRAPE_SIZE) : 1024 * 400;
+const MAX_HTML_BYTES = 2 * 1024 * 1024;
 const MAX_LLM_TRANSFORM_SIZE = process.env.MAX_LLM_TRANSFORM_SIZE
   ? parseInt(process.env.MAX_LLM_TRANSFORM_SIZE)
   : 1024 * 55;
@@ -39,26 +41,56 @@ export async function scrapeUrl(url: string, options: ScrapeOptions) {
   };
   logger.info({ url }, "Scraping URL");
 
-  const urlParts = new URL(url);
+  let response: Response;
+  let finalUrl: string;
+  try {
+    const fetched = await fetchPublicPage(url);
+    response = fetched.response;
+    finalUrl = fetched.finalUrl;
+  } catch (error) {
+    if (error instanceof UnsafeUrlError) {
+      throw new UserError(error.message);
+    }
+    logger.error({ err: error }, "Scrape fetch failed");
+    throw new UserError("Failed to fetch page");
+  }
+
+  const urlParts = new URL(finalUrl);
   const hostname = urlParts.hostname.toLowerCase().replace("www.", "");
   const domain = hostname.split(".").slice(-2).join(".");
-  const response = await fetch(url);
-  let redirectedUrl = url;
-  if (response.redirected) {
-    redirectedUrl = response.url;
-  }
+  const redirectedUrl = finalUrl;
   if (response.status === 429) {
     throw new RateLimitError("Rate limit reached");
   }
   if (response.status !== 200) {
-    throw new UserError("Failed to fetch, error from server: " + response.statusText + " status: " + response.status);
+    throw new UserError("Failed to fetch, status: " + response.status);
   }
 
-  const contentType = contentTypeHelper.parse(response.headers.get("content-type"));
+  const rawContentType = response.headers.get("content-type");
+  if (!rawContentType) {
+    throw new UserError("Page did not return a content type");
+  }
+  let contentType: { type: string };
+  try {
+    contentType = contentTypeHelper.parse(rawContentType);
+  } catch {
+    throw new UserError("Unsupported content type");
+  }
   if (!options.supportedContentTypes.includes(contentType.type)) {
     return { unsuportedContent: true, contentType: contentType.type };
   }
-  const html = await response.text();
+  let html: string;
+  try {
+    html = await readLimitedText(response, MAX_HTML_BYTES);
+  } catch (error) {
+    if (error instanceof UnsafeUrlError) {
+      throw new UserError(error.message);
+    }
+    throw new UserError("Failed to read page");
+  }
+
+  const allowLinksRegexp = compileLinkPattern(options.allowLinksRegexp, "Allow links pattern");
+  const excludeLinksRegexp = compileLinkPattern(options.excludeLinksRegexp, "Exclude links pattern");
 
   const $ = cheerio.load(html);
   const title = $("title").first().text();
@@ -71,7 +103,7 @@ export async function scrapeUrl(url: string, options: ScrapeOptions) {
   let links: string[] = [];
   $("a").each((_, el) => {
     const href = $(el).attr("href");
-    if (!href || !URL.canParse(href, url)) {
+    if (!href || !URL.canParse(href, finalUrl)) {
       return;
     }
     const urlHref = new URL(href, urlParts);
@@ -87,18 +119,12 @@ export async function scrapeUrl(url: string, options: ScrapeOptions) {
       return;
     }
 
-    if (options.allowLinksRegexp) {
-      const allowLinksRegexp = new RegExp(options.allowLinksRegexp);
-      if (!allowLinksRegexp.test(urlHref.toString())) {
-        return;
-      }
+    if (allowLinksRegexp && !allowLinksRegexp.test(urlHref.toString())) {
+      return;
     }
 
-    if (options.excludeLinksRegexp) {
-      const excludeLinksRegexp = new RegExp(options.excludeLinksRegexp);
-      if (excludeLinksRegexp.test(urlHref.toString())) {
-        return;
-      }
+    if (excludeLinksRegexp?.test(urlHref.toString())) {
+      return;
     }
 
     // Skip image file extensions
@@ -119,7 +145,7 @@ export async function scrapeUrl(url: string, options: ScrapeOptions) {
   } else {
     $("a").each((_, el) => {
       const href = $(el).attr("href");
-      if (!href || !URL.canParse(href, url)) return;
+      if (!href || !URL.canParse(href, finalUrl)) return;
       const urlHref = new URL(href, urlParts);
 
       // Absolute links to same domain become relative:
@@ -145,7 +171,7 @@ export async function scrapeUrl(url: string, options: ScrapeOptions) {
   } else {
     $("img").each((_, el) => {
       const src = $(el).attr("src");
-      if (!src || !URL.canParse(src, url)) return;
+      if (!src || !URL.canParse(src, finalUrl)) return;
       const urlSrc = new URL(src, urlParts.origin);
       if (urlSrc.hostname.replace("www.", "") == hostname) {
         const relativeUrl = urlSrc.pathname.split("/").slice(-1)[0] + urlSrc.search + urlSrc.hash;
@@ -164,6 +190,9 @@ export async function scrapeUrl(url: string, options: ScrapeOptions) {
   }
 
   if (options.stripQueries) {
+    if (options.stripQueries.length > 200) {
+      throw new UserError("Strip selector is too long");
+    }
     $(options.stripQueries).remove();
   }
 
@@ -232,4 +261,21 @@ export async function cleanAndExtraMetadata(options: ScrapeOptions, body: string
 
   logger.debug({ bytes: content.length }, "Markdown content extracted");
   return { content, metadata };
+}
+
+function compileLinkPattern(pattern: string | undefined, label: string): RegExp | undefined {
+  if (!pattern) {
+    return undefined;
+  }
+  if (pattern.length > 120) {
+    throw new UserError(`${label} is too long`);
+  }
+  if (/\([^)]*[+*{][^)]*\)[+*{]/.test(pattern)) {
+    throw new UserError(`${label} is too complex`);
+  }
+  try {
+    return new RegExp(pattern);
+  } catch {
+    throw new UserError(`${label} is not a valid pattern`);
+  }
 }

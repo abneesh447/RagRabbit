@@ -33,7 +33,6 @@ export async function POST(req: Request) {
         pageTitle: source.node.metadata.pageTitle,
         pageDescription: source.node.metadata.pageDescription,
         contentId: source.node.metadata.contentId,
-        organizationId: source.node.metadata.organizationId,
       },
       content: source.node.getContent(MetadataMode.NONE),
       score: source.score,

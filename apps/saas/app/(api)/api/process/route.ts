@@ -1,21 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import db from "@repo/db";
-import { Indexed, indexedTable, IndexStatus, normalizeUrl } from "@repo/db/schema/rag";
-import { indexedContentTable } from "@repo/db/schema/rag";
+import { indexedTable, normalizeUrl } from "@repo/db/schema/rag";
 import { validateApiRequest } from "../../utils";
-import { addContentSchema } from "../content/route";
 import { jobs } from "@/app/(rag)/dashboard/indexing/jobs";
-import { and, eq, inArray, isNull } from "@repo/db/drizzle";
-import { UnauthorizedError, UserError } from "@repo/core";
+import { and, eq, isNull } from "@repo/db/drizzle";
+import { UserError } from "@repo/core";
+import { toErrorResponse } from "@/lib/api-error";
 
 export const indexSchema = z.object({
   url: z.string().url().optional(),
 });
 
-export type AddContentInput = z.infer<typeof addContentSchema>;
-
-async function runProcessing(parsedInput: AddContentInput, organizationId: number) {
+async function runProcessing(parsedInput: z.infer<typeof indexSchema>, organizationId: number) {
   const { url } = parsedInput;
   let normalizedUrl;
   let ids: number[] = [];
@@ -29,7 +26,9 @@ async function runProcessing(parsedInput: AddContentInput, organizationId: numbe
       .where(and(eq(indexedTable.organizationId, organizationId), eq(indexedTable.normalizedUrl, normalizedUrl)));
     const id = indexed[0]?.id;
     if (!id) {
-      throw new UserError("Index not found");
+      const error = new UserError("Index not found");
+      error.status = 404;
+      throw error;
     }
     ids = [id];
   } else {
@@ -46,11 +45,11 @@ async function runProcessing(parsedInput: AddContentInput, organizationId: numbe
 
 export async function POST(req: NextRequest) {
   try {
-    const validated = await validateApiRequest(req, addContentSchema);
+    const validated = await validateApiRequest(req, indexSchema);
 
     const result = await runProcessing(validated.data, validated.organizationId);
     return NextResponse.json(result, { status: 201 });
   } catch (error) {
-    return NextResponse.json({ ...error.payload, error: error.message }, { status: error.status || 500 });
+    return toErrorResponse(error);
   }
 }

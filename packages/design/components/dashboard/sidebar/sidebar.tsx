@@ -10,20 +10,19 @@ import Link from "next/link";
 
 export function Sidebar({ signOut }: { signOut: () => Promise<void> }) {
   const sidebar = useStore(useSidebar, (x) => x);
-  if (!sidebar) return null;
-  const { isOpen, toggleOpen, getOpenState, setIsHover, settings } = sidebar;
+  const open = sidebar?.getOpenState() ?? true;
   return (
     <aside
       className={cn(
-        "fixed top-16 left-0 z-20 h-screen -translate-x-full lg:translate-x-0 transition-[width] ease-in-out duration-300",
-        !getOpenState() ? "w-[90px]" : "w-72",
-        settings.disabled && "hidden"
+        "fixed top-16 left-0 z-20 h-[calc(100dvh-4rem)] -translate-x-full lg:translate-x-0 transition-[width] ease-in-out duration-300",
+        !open ? "w-[90px]" : "w-72",
+        sidebar?.settings.disabled && "hidden"
       )}
     >
-      <SidebarToggle isOpen={isOpen} setIsOpen={toggleOpen} />
+      <SidebarToggle isOpen={sidebar?.isOpen} setIsOpen={sidebar?.toggleOpen} />
       <div
-        onMouseEnter={() => setIsHover(true)}
-        onMouseLeave={() => setIsHover(false)}
+        onMouseEnter={() => sidebar?.setIsHover(true)}
+        onMouseLeave={() => sidebar?.setIsHover(false)}
         className="relative h-full flex flex-col px-3 overflow-y-auto shadow-md dark:shadow-zinc-800"
       >
         {/* <Button
@@ -46,7 +45,7 @@ export function Sidebar({ signOut }: { signOut: () => Promise<void> }) {
             </h1>
           </Link>
         </Button> */}
-        <Menu isOpen={getOpenState()} signOut={signOut} />
+        <Menu isOpen={open} signOut={signOut} />
       </div>
     </aside>
   );

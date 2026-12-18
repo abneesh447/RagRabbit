@@ -6,6 +6,8 @@ import { getRagRetriever } from "@repo/rag/answering/llamaindex";
 import { Metadata, MetadataMode, NodeWithScore } from "@repo/rag/llamaindex.mjs";
 import { appendClientMessage, createDataStreamResponse, createIdGenerator, generateId, Message, streamText } from "ai";
 import { checkLimitsIp, checkLimitsUsage, loadMessages, ResponseMessage, saveMessages } from "./db";
+import { clientIp } from "@/lib/client-ip";
+import { parseUserChatId } from "@/lib/chat-session";
 
 export const maxDuration = 30;
 
@@ -14,7 +16,7 @@ const SOURCES_RAG = 8;
 /** Handle new message with rate and usage limits before streaming. */
 export async function POST(req: Request, res: Response) {
   const orgId = 1;
-  const ip = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || req.headers.get("cf-connecting-ip");
+  const ip = clientIp(req);
 
   try {
     await checkLimitsIp(orgId, ip);
@@ -49,29 +51,32 @@ function normalizeMessageContent(content: Message["content"]): string {
   return String(content ?? "");
 }
 
-function parseUserChatId(userChatId: string): { userId: string; chatId: string } {
-  const separatorIndex = userChatId.indexOf("-");
-  if (separatorIndex === -1) {
-    return { userId: userChatId, chatId: "default" };
-  }
-  return {
-    userId: userChatId.slice(0, separatorIndex),
-    chatId: userChatId.slice(separatorIndex + 1),
-  };
-}
-
 async function handleRequest(ip: string, orgId: number, req: Request, res: Response) {
   const { message: rawMessage, id, userChatId }: { message: Message; id: string; userChatId: string } =
     await req.json();
+
+  if (!rawMessage || typeof userChatId !== "string") {
+    const error = new UserError("Invalid chat request");
+    error.status = 400;
+    throw error;
+  }
 
   const message: Message = {
     ...rawMessage,
     content: normalizeMessageContent(rawMessage.content).slice(0, 1000),
   };
 
-  const { userId, chatId } = parseUserChatId(userChatId);
+  let userId: string;
+  let chatId: string;
+  try {
+    ({ userId, chatId } = parseUserChatId(userChatId));
+  } catch {
+    const error = new UserError("Invalid chat request");
+    error.status = 400;
+    throw error;
+  }
 
-  const messagesPromise = loadMessages(userId, chatId);
+  const messagesPromise = loadMessages(chatId, userId);
 
   return createDataStreamResponse({
     onError: (error) => {

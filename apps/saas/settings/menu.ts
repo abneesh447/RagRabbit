@@ -78,7 +78,7 @@ export const sidebarMenu: MenuGroup[] = [
 
 export const headerMenu = [
   {
-    href: "/user/profile",
+    href: "/dashboard/user/profile",
     label: "Profile",
     icon: Users,
   },

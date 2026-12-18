@@ -2,9 +2,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@repo
 import { Button } from "@repo/design/shadcn/button";
 import Link from "next/link";
 import { ArrowRight, Database, Bot, Code2, MessageSquare, Settings, Code, BookOpen } from "@repo/design/base/icons";
-import { LucideIcon } from "@repo/design/base/icons";
 import { Metadata } from "next";
-import { authOrLogin } from "@repo/auth";
 
 export const metadata: Metadata = {
   title: "RagRabbit",
@@ -41,6 +39,12 @@ const sections = [
     description: "Configure and customize your MCP server",
     href: "/dashboard/mcp",
     icon: BookOpen,
+  },
+  {
+    title: "API Keys",
+    description: "Create keys for the content and processing APIs",
+    href: "/dashboard/api",
+    icon: Settings,
   },
   {
     title: "Documentation",

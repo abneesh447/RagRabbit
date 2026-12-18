@@ -1,3 +1,5 @@
+import { jsString, sanitizeButtonText, sanitizeWidgetOrigin } from "@/lib/widget-script";
+
 export async function GET(request: Request) {
   enum WidgetType {
     SEARCH = "search",
@@ -6,10 +8,15 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const type = (searchParams.get("type") as WidgetType) || WidgetType.POPUP;
-  const buttonText = searchParams.get("buttonText") || "Ask AI";
+  const buttonText = jsString(sanitizeButtonText(searchParams.get("buttonText")));
 
-  const domain =
-    process.env.NODE_ENV === "development" ? "http://localhost:3000/" : "//" + request.headers.get("host") + "/";
+  let domain: string;
+  try {
+    domain = sanitizeWidgetOrigin(request.headers.get("host"), process.env.NODE_ENV === "development");
+  } catch {
+    return new Response("Invalid host", { status: 400 });
+  }
+  const chatSrc = jsString(`${domain}widget/chat`);
 
   const commonStyles = `
     .ragrabbit-base {
@@ -127,7 +134,7 @@ export async function GET(request: Request) {
       const button = document.createElement('button');
       button.className = 'ragrabbit-widget-button ragrabbit-base';
       button.id = 'ragrabbit-button';
-      button.textContent = '${buttonText}';
+      button.textContent = ${buttonText};
 
       // Create modal
       const modal = document.createElement('div');
@@ -136,7 +143,7 @@ export async function GET(request: Request) {
       modal.innerHTML = \`
         <div class="ragrabbit-modal-content">
           <button class="ragrabbit-close">&times;</button>
-          <iframe class="ragrabbit-iframe" src="${domain}widget/chat"></iframe>
+          <iframe class="ragrabbit-iframe" src=${chatSrc}></iframe>
         </div>
       \`;
 
@@ -223,7 +230,7 @@ export async function GET(request: Request) {
         modal.innerHTML = \`
           <div class="ragrabbit-modal-content centered">
             <button class="ragrabbit-close">&times;</button>
-            <iframe class="ragrabbit-iframe" src="${domain}widget/chat"></iframe>
+            <iframe class="ragrabbit-iframe" src=${chatSrc}></iframe>
           </div>
         \`;
 
