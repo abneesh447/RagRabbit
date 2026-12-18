@@ -70,6 +70,7 @@ export const MyThread: FC = () => {
 
         <div className="sticky bottom-0 mt-3 flex w-full max-w-4xl flex-col items-center justify-end rounded-t-lg bg-inherit pb-4">
           <MyThreadScrollToBottom />
+          <ChatErrorNotice />
           <ThreadPrimitive.If empty={false}>
             <ThreadPrimitive.If running={false}>
               <Button
@@ -125,6 +126,15 @@ const MySuggestedPrompts: FC = () => {
       ))}
     </div>
   );
+};
+
+const ChatErrorNotice: FC = () => {
+  const { chat } = useChatProvider();
+  const message = chat?.error?.message;
+  if (!message) {
+    return null;
+  }
+  return <p className="mb-3 w-full text-sm text-destructive">{message}</p>;
 };
 
 const MyThreadScrollToBottom: FC = () => {

@@ -20,7 +20,7 @@ const requireOpenAIAPIKey = process.env.LLM_MODEL === "openai" || process.env.EM
 export const env = createEnv({
   server: {
     NODE_ENV: optional.default("development"),
-    LLM_MODEL: z.enum(["openai", "groq", "anthropic"]).default("openai"),
+    LLM_MODEL: z.enum(["openai", "groq", "anthropic", "gemini"]).default("openai"),
     OPENAI_API_KEY: requireOpenAIAPIKey ? required : optional,
     OPENAI_API_BASE_URL: optional,
     GROQ_API_KEY: process.env.LLM_MODEL === "groq" ? required : optional,

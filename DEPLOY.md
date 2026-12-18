@@ -26,8 +26,9 @@ Migrations run on deploy via `vercel-build` (`pnpm db:migrate && next build`).
 | Variable | Notes |
 |----------|--------|
 | `OPENAI_API_KEY` | Required if `LLM_MODEL=openai` or `EMBEDDING_MODEL=openai` |
-| `ANTHROPIC_API_KEY` | Required if `LLM_MODEL=anthropic` (chat) |
-| `LLM_MODEL` | `anthropic` \| `openai` \| `groq` |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | Required for chat when `LLM_MODEL` is `gemini` or `anthropic` |
+| `ANTHROPIC_API_KEY` | Optional. Chat no longer calls Anthropic. |
+| `LLM_MODEL` | `gemini` \| `openai` \| `groq` \| `anthropic` |
 | `AUTH_SECRET` | `npx auth secret` |
 | `AUTH_USERNAME` / `AUTH_PASSWORD` | Admin login (or use OAuth below) |
 | `POSTGRES_URL` / `POSTGRES_URL_NON_POOLING` | From Vercel Postgres |
